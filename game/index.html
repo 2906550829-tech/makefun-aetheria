@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AETHERIA — Open World Adventure | 艾瑟利亚开放世界</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1026;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#fff;user-select:none}
+  #game{position:absolute;inset:0;display:block}
+  .panel{background:rgba(12,16,38,.78);border:1px solid rgba(255,255,255,.22);border-radius:14px;backdrop-filter:blur(6px);box-shadow:0 6px 24px rgba(0,0,0,.35)}
+  #hud{position:absolute;top:12px;left:12px;padding:10px 14px;min-width:210px;z-index:5}
+  #hud .row{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:13px}
+  .bar{flex:1;height:12px;background:rgba(255,255,255,.16);border-radius:6px;overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:6px;transition:width .25s}
+  #hpFill{background:linear-gradient(90deg,#ff5a6e,#ff9a5a)}
+  #xpFill{background:linear-gradient(90deg,#4dd8ff,#8a7bff)}
+  #quest{position:absolute;top:12px;right:12px;padding:10px 14px;max-width:300px;z-index:5}
+  #quest h3{font-size:13px;color:#ffd76e;letter-spacing:1px;margin-bottom:4px}
+  #quest p{font-size:14px;line-height:1.5}
+  #quest small{color:#bcd0ff}
+  #minimapWrap{position:absolute;right:12px;bottom:12px;padding:6px;z-index:5}
+  #minimap{display:block;border-radius:9px}
+  #clock{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 16px;font-size:14px;z-index:5;border-radius:999px}
+  #dialog{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);width:min(640px,92vw);padding:16px 20px;z-index:8;display:none}
+  #dialog .name{color:#ffd76e;font-weight:700;margin-bottom:6px;font-size:15px}
+  #dialog .text{font-size:16px;line-height:1.65;min-height:52px}
+  #dialog .hint{text-align:right;color:#bcd0ff;font-size:12px;margin-top:6px}
+  #toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:10px 22px;font-size:17px;font-weight:700;color:#ffe9a8;z-index:9;display:none;text-align:center;border-radius:999px}
+  #start{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(70,90,200,.55),rgba(6,8,24,.92) 70%);text-align:center;padding:20px}
+  #start h1{font-size:clamp(38px,8vw,76px);letter-spacing:6px;background:linear-gradient(180deg,#fff6d8,#ffc95e 60%,#ff8a4d);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+  #start h2{font-size:clamp(15px,3vw,22px);color:#cfe0ff;letter-spacing:4px;margin:6px 0 18px;font-weight:500}
+  #start .desc{max-width:560px;line-height:1.8;color:#e8eeff;font-size:15px}
+  #start .keys{margin:16px 0;color:#aebfff;font-size:13px;line-height:1.9}
+  #startBtn{margin-top:10px;font-size:20px;font-weight:800;letter-spacing:3px;color:#3a2403;background:linear-gradient(180deg,#ffe29a,#ffb84d);border:none;border-radius:999px;padding:14px 52px;cursor:pointer;box-shadow:0 8px 28px rgba(255,170,60,.45);transition:transform .15s}
+  #startBtn:hover{transform:scale(1.05)}
+  #win{position:absolute;inset:0;z-index:18;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,8,24,.55);text-align:center;padding:20px}
+  #win h1{font-size:clamp(30px,6vw,54px);color:#ffd76e;letter-spacing:4px}
+  #win p{margin:14px 0;line-height:1.9;color:#eef2ff}
+  #winBtn{font-size:17px;font-weight:700;color:#3a2403;background:linear-gradient(180deg,#ffe29a,#ffb84d);border:none;border-radius:999px;padding:12px 40px;cursor:pointer}
+  .touchBtn{position:absolute;z-index:7;width:64px;height:64px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(12,16,38,.55);color:#fff;font-size:15px;font-weight:700;display:none;align-items:center;justify-content:center;touch-action:none}
+  #joyBase{position:absolute;left:26px;bottom:26px;width:124px;height:124px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(12,16,38,.4);z-index:7;display:none;touch-action:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.75);transform:translate(-50%,-50%)}
+  #btnAtk{right:26px;bottom:110px}#btnTalk{right:104px;bottom:36px}#btnPot{right:26px;bottom:196px;width:54px;height:54px;font-size:13px}
+  body.touch .touchBtn{display:flex}body.touch #joyBase{display:block}
+  body.touch #minimapWrap{bottom:auto;top:118px}
+  @media(max-width:640px){#quest{max-width:190px}#hud{min-width:160px}#clock{display:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="panel">
+  <div class="row"><b id="lvText">Lv.1 旅人</b><span id="coinText">🪙 0</span><span id="potText">🧪×2</span></div>
+  <div class="row"><span>❤️</span><div class="bar"><i id="hpFill"></i></div><span id="hpText"></span></div>
+  <div class="row"><span>✨</span><div class="bar"><i id="xpFill"></i></div><span id="xpText"></span></div>
+</div>
+<div id="clock" class="panel">☀️ 上午 8:00</div>
+<div id="quest" class="panel"><h3>📜 当前任务</h3><p id="questText"></p><small id="questSub"></small></div>
+<div id="minimapWrap" class="panel"><canvas id="minimap" width="168" height="120"></canvas></div>
+<div id="toast" class="panel"></div>
+<div id="dialog" class="panel"><div class="name"></div><div class="text"></div><div class="hint">按 E / 点击继续 ▸</div></div>
+
+<div id="joyBase"><div id="joyKnob"></div></div>
+<button class="touchBtn" id="btnAtk">⚔️攻</button>
+<button class="touchBtn" id="btnTalk">💬互</button>
+<button class="touchBtn" id="btnPot">🧪药</button>
+
+<div id="start">
+  <h1>AETHERIA</h1>
+  <h2>艾 瑟 利 亚 · 开 放 世 界 大 冒 险</h2>
+  <p class="desc">一片可以自由探索的大陆：晨光村、星湖港、雪山神殿、幽暗森林与金色沙漠。
+  和村民聊天、接任务、打史莱姆、收集星晶，在昼夜交替与四季风雨中，
+  完成长老的五段委托，成为艾瑟利亚的传说。</p>
+  <p class="keys">⌨️ WASD / 方向键 移动 · Shift 疾跑 · E 对话/互动 · 空格 攻击 · Q 喝药水<br>
+  📱 手机：左侧摇杆移动，右侧按钮攻击 / 互动 / 喝药</p>
+  <button id="startBtn">开 始 冒 险</button>
+</div>
+
+<div id="win">
+  <h1>👑 传 说 诞 生</h1>
+  <p id="winText"></p>
+  <button id="winBtn">继续自由探索</button>
+</div>
+
+<script>
+"use strict";
+/* ============ AETHERIA — a tiny open world in one file ============ */
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const mm=document.getElementById('minimap'),mmx=mm.getContext('2d');
+let VW=0,VH=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);VW=innerWidth;VH=innerHeight;cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';}
+addEventListener('resize',resize);resize();
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
+
+/* seeded rng so the world is the same every visit */
+let seed=20261226;
+function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+function rr(a,b){return a+rnd()*(b-a);}
+function pick(arr){return arr[Math.floor(rnd()*arr.length)];}
+function hash(x,y){let h=Math.sin(x*127.1+y*311.7)*43758.5453;return h-Math.floor(h);}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+const W=4200,H=3000;
+const POI={
+  village:{x:1050,y:1500,name:'晨光村'},
+  harbor:{x:3350,y:2250,name:'星湖港'},
+  shrine:{x:3500,y:520,name:'雪山神殿'},
+  farm:{x:1750,y:2250,name:'麦浪农场'},
+  castle:{x:2150,y:900,name:'王都城堡'},
+  forest:{x:620,y:620,name:'幽暗森林'},
+  desert:{x:3300,y:1500,name:'金色沙漠'},
+  lighthouse:{x:3820,y:2620,name:'灯塔'}
+};
+const lake={x:3050,y:2450,rx:620,ry:380};
+function inLake(x,y){const dx=(x-lake.x)/lake.rx,dy=(y-lake.y)/lake.ry;return dx*dx+dy*dy<1;}
+function biome(x,y){
+  if(inLake(x,y))return'water';
+  if(y<560)return'snow';
+  if(x>2850&&y>1050&&y<1950)return'desert';
+  if(x<1150&&y<1150)return'forest';
+  if(Math.hypot(x-2150,y-900)<430)return'plaza';
+  const n=hash(Math.floor(x/300),Math.floor(y/300));
+  return n>0.82?'meadow':'grass';
+}
+const ROADS=[[POI.village,POI.castle],[POI.castle,POI.shrine],[POI.village,POI.farm],[POI.farm,POI.harbor],[POI.village,POI.forest],[POI.castle,POI.desert],[POI.harbor,POI.lighthouse]];
+
+/* ---- world objects ---- */
+const buildings=[],trees=[],rocks=[],flowers=[],lamps=[],signs=[];
+function house(x,y,w,h,roof,label){buildings.push({x,y,w,h,roof,label});}
+house(880,1320,150,110,'#c9553e','长老之家');house(1180,1300,130,100,'#3e7ac9','杂货铺');
+house(900,1620,130,100,'#e09a3c','面包房');house(1200,1640,140,105,'#7a4fc9','旅馆');
+house(2050,760,210,170,'#5a6bb8','王都城堡');house(1880,1020,120,95,'#c9553e','骑士团');
+house(2380,1020,120,95,'#3e9a6e','魔法学院');
+house(3380,420,190,140,'#8fb8d8','雪山神殿');
+house(3180,2020,140,105,'#3e7ac9','渔具店');house(3520,2050,130,100,'#e09a3c','海鲜馆');
+house(1650,2120,150,110,'#b8763c','农场主屋');house(1900,2380,170,90,'#c9553e','谷仓');
+house(3760,2480,90,150,'#e8e4da','灯塔');
+house(3000,1400,130,100,'#d8a860','沙漠驿站');
+for(const b of buildings){lamps.push({x:b.x-24,y:b.y+b.h+16});lamps.push({x:b.x+b.w+24,y:b.y+b.h+16});}
+for(let i=0;i<900;i++){
+  const x=rr(60,W-60),y=rr(60,H-60),bm=biome(x,y);
+  if(bm==='water'||bm==='plaza')continue;
+  if(buildings.some(b=>x>b.x-70&&x<b.x+b.w+70&&y>b.y-70&&y<b.y+b.h+70))continue;
+  const density=bm==='forest'?0.95:bm==='desert'?0.08:bm==='snow'?0.35:0.5;
+  if(rnd()<density)trees.push({x,y,s:rr(.8,1.5),kind:bm==='desert'?'cactus':bm==='snow'?'pine':pick(['oak','oak','pine','sakura']),ph:rr(0,6.28)});
+  else if(rnd()<0.25)rocks.push({x,y,s:rr(.6,1.6)});
+  else flowers.push({x,y,c:pick(['#ff8fb5','#ffd76e','#b79aff','#ffffff','#ff9a5a'])});
+}
+signs.push({x:1050,y:1430,text:'晨光村 · 往东是王都，往南是农场与星湖港'});
+signs.push({x:2150,y:1010,text:'王都 · 骑士团与魔法学院在此'});
+signs.push({x:3350,y:2140,text:'星湖港 · 老渔夫的鱼汤全大陆第一'});
+signs.push({x:3500,y:610,text:'雪山神殿 · 星晶在雪地里闪光'});
+signs.push({x:620,y:730,text:'幽暗森林 · 史莱姆出没，小心脚下'});
+
+/* ---- actors ---- */
+const player={x:1050,y:1560,r:16,hp:100,maxhp:100,lv:1,xp:0,coins:15,potions:2,dir:1,walk:0,atkT:0,hurtT:0,speed:235};
+const npcs=[
+ {id:'elder',name:'长老 · 柏松',x:1010,y:1470,home:[1010,1470],color:'#8a6bff',hat:'🧙',lines:['年轻人，艾瑟利亚的风把你吹来了。','村子南边的草原长着月光草，帮我采 5 株回来吧。']},
+ {id:'shop',name:'杂货铺 · 小满',x:1245,y:1440,home:[1245,1440],color:'#ff8fb5',hat:'🎀',lines:['欢迎光临！药水 10 金币一瓶，点我就能买。','听说雪山神殿的星晶夜里会唱歌哦。']},
+ {id:'baker',name:'面包师 · 阿麦',x:965,y:1760,home:[965,1760],color:'#e09a3c',hat:'👨‍🍳',lines:['刚出炉的星星面包！可惜今天的面粉被史莱姆偷吃了……','你要是去森林，记得带药水。']},
+ {id:'knight',name:'骑士 · 岚',x:1940,y:1160,home:[1940,1160],color:'#5a8fd8',hat:'🛡️',lines:['王都的钟声响起时，骑士团就会集合。','史莱姆怕快攻，连着打它就对了。']},
+ {id:'mage',name:'魔法师 · 星野',x:2440,y:1160,home:[2440,1160],color:'#7a4fc9',hat:'🔮',lines:['星晶是星星的眼泪，三颗就能点亮神殿的灯。','夜里湖边的萤火虫，是湖在做梦。']},
+ {id:'farmer',name:'农场主 · 田伯',x:1725,y:2280,home:[1725,2280],color:'#7ab84f',hat:'🌾',lines:['麦浪一层一层的，像金色的海。','沙漠驿站的老板，年轻时走遍了大陆。']},
+ {id:'fisher',name:'老渔夫 · 海生',x:3300,y:2180,home:[3300,2180],color:'#3e9ab8',hat:'🎣',lines:['星湖的鱼，夜里眼睛会发光。','年轻人，你身上有远方的味道。']},
+ {id:'priest',name:'神殿巫女 · 雪乃',x:3475,y:600,home:[3475,600],color:'#d8ecff',hat:'❄️',lines:['雪山很安静，星晶就在雪地里等你。','小心雪原上的狼，它们成群出现。']},
+ {id:'keeper',name:'灯塔守望者 · 灯叔',x:3805,y:2660,home:[3805,2660],color:'#e8c85a',hat:'🗼',lines:['灯塔的光，能照到湖对岸的梦里。','我守了四十年，每晚都像第一晚。']},
+ {id:'nomad',name:'沙漠旅人 · 沙驼',x:3065,y:1540,home:[3065,1540],color:'#d8a860',hat:'🐪',lines:['沙漠的星星比别处大，因为天更近。','仙人掌的果子，酸得能让人忘记烦恼。']}
+];
+npcs.forEach(n=>{n.tx=n.x;n.ty=n.y;n.wait=rr(0,3);n.walk=0;n.dir=1;});
+const enemies=[];
+function spawnEnemy(kind,x,y){enemies.push({kind,x,y,hp:kind==='wolf'?55:35,maxhp:kind==='wolf'?55:35,walk:rr(0,6),atkCd:0,hurtT:0,home:[x,y]});}
+for(let i=0;i<9;i++)spawnEnemy('slime',rr(350,950),rr(350,950));
+for(let i=0;i<5;i++)spawnEnemy('slime',rr(700,1500),rr(1850,2400));
+for(let i=0;i<6;i++)spawnEnemy('wolf',rr(2900,3950),rr(120,480));
+for(let i=0;i<4;i++)spawnEnemy('wolf',rr(3000,3900),rr(1150,1850));
+const items=[];
+for(let i=0;i<26;i++){const x=rr(500,1800),y=rr(1750,2550);if(!inLake(x,y))items.push({kind:'herb',x,y,taken:false,ph:rr(0,6)});}
+for(let i=0;i<14;i++)items.push({kind:'crystal',x:rr(3050,3980),y:rr(90,520),taken:false,ph:rr(0,6)});
+for(let i=0;i<20;i++){const x=rr(150,W-150),y=rr(150,H-150);if(!inLake(x,y))items.push({kind:'apple',x,y,taken:false,ph:rr(0,6)});}
+
+/* ---- quests ---- */
+const quests=[
+ {title:'第一章 · 月光草',desc:'和长老柏松对话',target:()=>npcs[0]},
+ {title:'第一章 · 月光草',desc:'采集月光草',need:5,kind:'herb',target:()=>nearestItem('herb')},
+ {title:'第一章 · 月光草',desc:'把月光草交给长老',target:()=>npcs[0]},
+ {title:'第二章 · 一封信',desc:'把信送到星湖港的老渔夫海生',target:()=>npcs.find(n=>n.id==='fisher')},
+ {title:'第三章 · 森林的麻烦',desc:'击败史莱姆',need:5,kind:'slime',target:()=>nearestEnemy('slime')},
+ {title:'第四章 · 星晶',desc:'在雪山收集星晶',need:3,kind:'crystal',target:()=>nearestItem('crystal')},
+ {title:'终章 · 传说',desc:'回到晨光村见长老',target:()=>npcs[0]},
+ {title:'自由探索',desc:'艾瑟利亚任你漫游，去看看灯塔与沙漠吧',target:()=>null}
+];
+let qi=0,qCount=0,started=false,won=false,startTime=0;
+function nearestItem(kind){let best=null,bd=1e18;for(const it of items)if(it.kind===kind&&!it.taken){const d=dist(player,it);if(d<bd){bd=d;best=it;}}return best;}
+function nearestEnemy(kind){let best=null,bd=1e18;for(const e of enemies)if(e.kind===kind&&e.hp>0){const d=dist(player,e);if(d<bd){bd=d;best=e;}}return best;}
+function questText(){const q=quests[qi];return q.need?`${q.desc}（${qCount}/${q.need}）`:q.desc;}
+function advanceQuest(msg){qi++;qCount=0;if(msg)toast(msg);updateHUD();}
+
+/* ---- audio (tiny synth, no assets) ---- */
+let AC=null;
+function beep(f,d=0.12,type='sine',g=0.06){if(!AC)return;const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(g,AC.currentTime);gn.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+d);o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}
+function jingle(notes){notes.forEach((f,i)=>setTimeout(()=>beep(f,0.22,'triangle',0.07),i*110));}
+
+/* ---- UI helpers ---- */
+const $=id=>document.getElementById(id);
+let toastTimer=null;
+function toast(msg,ms=2600){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',ms);}
+function updateHUD(){
+  $('hpFill').style.width=clamp(player.hp/player.maxhp*100,0,100)+'%';
+  $('hpText').textContent=Math.ceil(player.hp)+'/'+player.maxhp;
+  const need=player.lv*60;
+  $('xpFill').style.width=clamp(player.xp/need*100,0,100)+'%';
+  $('xpText').textContent=player.xp+'/'+need;
+  $('lvText').textContent='Lv.'+player.lv+' 旅人';
+  $('coinText').textContent='🪙 '+player.coins;
+  $('potText').textContent='🧪×'+player.potions;
+  $('questText').textContent=questText();
+  $('questSub').textContent=quests[qi].title+' · 跟着金色箭头走';
+}
+function gainXP(n){player.xp+=n;const need=player.lv*60;if(player.xp>=need){player.xp-=need;player.lv++;player.maxhp+=20;player.hp=player.maxhp;toast('✨ 升级！Lv.'+player.lv+' 生命上限提升');jingle([523,659,784,1047]);burst(player.x,player.y,'#ffd76e',26);}updateHUD();}
+
+/* ---- particles & floating text ---- */
+const parts=[],floats=[];
+function burst(x,y,color,n=14){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=40+Math.random()*130;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:0.7+Math.random()*0.5,t:0,color,r:2+Math.random()*3});}}
+function floatText(x,y,text,color='#ffe9a8'){floats.push({x,y,text,color,t:0});}
+
+/* ---- dialogue ---- */
+let dialog=null;
+function say(name,lines,onDone){dialog={name,lines:[...lines],i:0,onDone};renderDialog();}
+function renderDialog(){
+  const d=$('dialog');
+  if(!dialog){d.style.display='none';return;}
+  d.style.display='block';
+  d.querySelector('.name').textContent=dialog.name;
+  d.querySelector('.text').textContent=dialog.lines[dialog.i];
+}
+function nextDialog(){
+  if(!dialog)return false;
+  beep(660,0.06,'triangle',0.04);
+  dialog.i++;
+  if(dialog.i>=dialog.lines.length){const cb=dialog.onDone;dialog=null;renderDialog();if(cb)cb();}
+  else renderDialog();
+  return true;
+}
+$('dialog').addEventListener('click',()=>nextDialog());
+
+function talkTo(n){
+  if(n.id==='elder'){
+    if(qi===0){say(n.name,['年轻人，艾瑟利亚的风把你吹来了。','村子南边的草原长着月光草，帮我采 5 株回来，配药给生病的孩子。','跟着金色箭头走，草原在村子南边。'],()=>advanceQuest('📜 新任务：采集 5 株月光草'));return;}
+    if(qi===2){say(n.name,['就是这个香气，月光草！孩子有救了，谢谢你。','再帮我个忙：把这封信送到星湖港的老渔夫海生手里。','一路向南过农场，再向东就到星湖港。'],()=>{player.coins+=20;gainXP(30);advanceQuest('📜 新任务：送信到星湖港（+20🪙）');});return;}
+    if(qi===6){say(n.name,['星晶、信件、森林的安宁……你都做到了。','从今天起，艾瑟利亚的歌里会有你的名字。','去吧，传说中的旅人，大陆任你漫游。'],()=>winGame());return;}
+  }
+  if(n.id==='fisher'&&qi===3){
+    say(n.name,['柏松的信？五十年了，他还记得我。','替我谢谢他。这条星湖银鱼，送你了。','对了，幽暗森林的史莱姆最近闹得凶，面包师的面粉都被偷了，你去收拾 5 只吧。'],
+      ()=>{player.coins+=30;player.potions++;gainXP(40);advanceQuest('📜 新任务：击败 5 只史莱姆（+30🪙 🧪×1）');});
+    return;
+  }
+  if(n.id==='shop'){
+    if(player.coins>=10){player.coins-=10;player.potions++;say(n.name,['药水一瓶，10 金币，收好啦！按 Q 就能喝。','现在你有 '+player.potions+' 瓶药水。']);beep(880,0.1,'triangle',0.05);}
+    else say(n.name,['药水 10 金币一瓶，你的金币不够啦。','去打史莱姆吧，它们肚子里常有金币。']);
+    updateHUD();return;
+  }
+  say(n.name,n.lines);
+}
+function interact(){
+  if(nextDialog())return;
+  let best=null,bd=86;
+  for(const n of npcs){const d=dist(player,n);if(d<bd){bd=d;best={type:'npc',o:n};}}
+  for(const s of signs){const d=dist(player,s);if(d<bd){bd=d;best={type:'sign',o:s};}}
+  if(!best){toast('附近没什么可互动的',1200);return;}
+  if(best.type==='npc')talkTo(best.o);
+  else say('🪧 路牌',[best.o.text]);
+}
+function winGame(){
+  if(won)return;won=true;qi=7;qCount=0;updateHUD();
+  const mins=Math.max(1,Math.round((performance.now()-startTime)/60000));
+  $('winText').innerHTML='你完成了长老的五段委托，成为艾瑟利亚的传说！<br>等级 Lv.'+player.lv+' · 金币 '+player.coins+' · 用时约 '+mins+' 分钟<br>大陆还在，昼夜还在，继续自由探索吧。';
+  $('win').style.display='flex';
+  jingle([523,659,784,1047,1319,1568]);
+  for(let i=0;i<6;i++)setTimeout(()=>burst(player.x+rr(-260,260),player.y+rr(-220,60),pick(['#ffd76e','#ff8fb5','#4dd8ff','#9dff8f']),36),i*260);
+}
+$('winBtn').addEventListener('click',()=>$('win').style.display='none');
+
+/* ---- input ---- */
+const keys={};
+addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();
+  if(!started)return;
+  if(e.key.toLowerCase()==='e')interact();
+  if(e.key===' ')attack();
+  if(e.key.toLowerCase()==='q')drinkPotion();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function drinkPotion(){
+  if(player.potions<=0){toast('没有药水了，去杂货铺买吧');return;}
+  if(player.hp>=player.maxhp){toast('生命已满');return;}
+  player.potions--;player.hp=clamp(player.hp+45,0,player.maxhp);
+  burst(player.x,player.y,'#8fff9d',16);floatText(player.x,player.y-34,'+45 ❤️','#8fff9d');beep(740,0.15,'sine',0.06);updateHUD();
+}
+function attack(){
+  if(dialog||player.atkT>0.18)return;
+  player.atkT=0.32;beep(220,0.08,'square',0.03);
+  for(const e of enemies){
+    if(e.hp<=0)continue;
+    if(dist(player,e)<86){
+      const dmg=14+player.lv*4+Math.floor(Math.random()*8);
+      e.hp-=dmg;e.hurtT=0.25;
+      const a=Math.atan2(e.y-player.y,e.x-player.x);
+      e.x+=Math.cos(a)*26;e.y+=Math.sin(a)*26;
+      floatText(e.x,e.y-30,'-'+dmg,'#ffb3ab');burst(e.x,e.y,e.kind==='slime'?'#7be495':'#c9d4e8',10);
+      if(e.hp<=0)killEnemy(e);
+    }
+  }
+}
+function killEnemy(e){
+  burst(e.x,e.y,'#ffffff',24);
+  const coins=e.kind==='wolf'?12:7;player.coins+=coins;
+  floatText(e.x,e.y-44,'+'+coins+'🪙');gainXP(e.kind==='wolf'?26:16);beep(980,0.14,'triangle',0.06);
+  if(qi===4&&e.kind==='slime'){qCount++;updateHUD();
+    if(qCount>=5){say('📜 任务完成',['森林安静下来了。魔法师星野说，雪山神殿的星晶能点亮大陆的夜。','去雪山收集 3 颗星晶吧，往东北方向走。'],()=>advanceQuest('📜 新任务：收集 3 颗星晶'));}
+    else toast('击败史莱姆 '+qCount+'/5');
+  }
+  setTimeout(()=>{if(e.hp<=0){e.hp=e.maxhp;e.x=e.home[0]+rr(-60,60);e.y=e.home[1]+rr(-60,60);}},45000);
+  updateHUD();
+}
+/* touch joystick + buttons */
+const joy={active:false,dx:0,dy:0,id:null};
+const joyBase=$('joyBase'),joyKnob=$('joyKnob');
+function joyMove(t){
+  const r=joyBase.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=t.clientX-cx,dy=t.clientY-cy;const m=Math.hypot(dx,dy),max=44;
+  if(m>max){dx=dx/m*max;dy=dy/m*max;}
+  joy.dx=dx/max;joy.dy=dy/max;
+  joyKnob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+}
+joyBase.addEventListener('touchstart',e=>{e.preventDefault();joy.active=true;joy.id=e.changedTouches[0].identifier;joyMove(e.changedTouches[0]);},{passive:false});
+addEventListener('touchmove',e=>{if(!joy.active)return;for(const t of e.changedTouches)if(t.identifier===joy.id)joyMove(t);},{passive:true});
+addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===joy.id){joy.active=false;joy.dx=joy.dy=0;joyKnob.style.transform='translate(-50%,-50%)';}});
+$('btnAtk').addEventListener('touchstart',e=>{e.preventDefault();attack();},{passive:false});
+$('btnTalk').addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
+$('btnPot').addEventListener('touchstart',e=>{e.preventDefault();drinkPotion();},{passive:false});
+cv.addEventListener('click',()=>{if(dialog)nextDialog();});
+
+/* ---- world simulation ---- */
+let dayT=0.34; /* 0=midnight .25=sunrise .5=noon .75=sunset */
+const DAY_LEN=300; /* seconds per full day */
+let weather='clear',weatherT=40;
+const cam={x:player.x,y:player.y};
+function collide(x,y,r){
+  if(x<r+8||y<r+8||x>W-r-8||y>H-r-8)return true;
+  if(inLake(x,y))return true;
+  for(const b of buildings)if(x>b.x-r&&x<b.x+b.w+r&&y>b.y-r+18&&y<b.y+b.h+r)return true;
+  return false;
+}
+function tryMove(o,dx,dy,r){
+  if(!collide(o.x+dx,o.y,r))o.x+=dx;
+  if(!collide(o.x,o.y+dy,r))o.y+=dy;
+}
+function update(dt){
+  dayT=(dayT+dt/DAY_LEN)%1;
+  weatherT-=dt;
+  if(weatherT<=0){weather=Math.random()<0.22?'rain':'clear';weatherT=rr(35,80);if(weather==='rain')toast('🌧️ 下雨了',1600);}
+  const hh=Math.floor(dayT*24),mmn=Math.floor((dayT*24-hh)*60);
+  const icon=dayT>0.27&&dayT<0.73?'☀️':dayT>=0.73&&dayT<0.8?'🌇':'🌙';
+  const phase=hh<5?'深夜':hh<8?'清晨':hh<12?'上午':hh<14?'正午':hh<18?'下午':hh<20?'黄昏':'夜晚';
+  $('clock').textContent=`${icon} ${phase} ${hh}:${String(mmn).padStart(2,'0')}${weather==='rain'?' · 🌧️':''}`;
+
+  if(!dialog&&started){
+    let dx=0,dy=0;
+    if(keys['a']||keys['arrowleft'])dx-=1;
+    if(keys['d']||keys['arrowright'])dx+=1;
+    if(keys['w']||keys['arrowup'])dy-=1;
+    if(keys['s']||keys['arrowdown'])dy+=1;
+    if(joy.active){dx+=joy.dx;dy+=joy.dy;}
+    const m=Math.hypot(dx,dy);
+    if(m>0.12){
+      const run=keys['shift']?1.55:1;
+      const sp=player.speed*run*Math.min(1,m);
+      tryMove(player,dx/m*sp*dt,dy/m*sp*dt,player.r);
+      if(dx!==0)player.dir=dx>0?1:-1;
+      player.walk+=dt*(run>1?13:9);
+    }
+  }
+  player.atkT=Math.max(0,player.atkT-dt);
+  player.hurtT=Math.max(0,player.hurtT-dt);
+  player.hp=clamp(player.hp+dt*0.55,0,player.maxhp); /* gentle regen */
+
+  /* pickups */
+  for(const it of items){
+    if(it.taken)continue;
+    if(dist(player,it)<34){
+      it.taken=true;
+      if(it.kind==='herb'){burst(it.x,it.y,'#b79aff',12);beep(820,0.1,'triangle',0.05);
+        if(qi===1){qCount++;updateHUD();toast('🌿 月光草 '+qCount+'/5');
+          if(qCount>=5)say('📜 任务完成',['月光草采齐了，回去交给长老吧。'],()=>advanceQuest('📜 回村见长老'));}
+        else toast('🌿 采到月光草');}
+      else if(it.kind==='crystal'){burst(it.x,it.y,'#4dd8ff',18);jingle([1047,1319]);
+        if(qi===5){qCount++;updateHUD();toast('💎 星晶 '+qCount+'/3');
+          if(qCount>=3)say('📜 任务完成',['三颗星晶在掌心发光。回晨光村见长老吧，传说在等你。'],()=>advanceQuest('📜 终章：回村见长老'));}
+        else toast('💎 捡到星晶');}
+      else{player.hp=clamp(player.hp+12,0,player.maxhp);floatText(player.x,player.y-32,'🍎 +12','#ffb3ab');beep(700,0.09,'sine',0.05);updateHUD();}
+    }
+  }
+  /* npcs wander near home */
+  for(const n of npcs){
+    n.wait-=dt;
+    if(n.wait<=0){n.tx=n.home[0]+rr(-90,90);n.ty=n.home[1]+rr(-60,60);n.wait=rr(2.5,6);}
+    const d=Math.hypot(n.tx-n.x,n.ty-n.y);
+    if(d>6&&dist(player,n)>52){const sp=42*dt;n.x+=(n.tx-n.x)/d*sp;n.y+=(n.ty-n.y)/d*sp;n.dir=n.tx>n.x?1:-1;n.walk+=dt*7;}
+  }
+  /* enemies */
+  for(const e of enemies){
+    if(e.hp<=0)continue;
+    e.hurtT=Math.max(0,e.hurtT-dt);e.atkCd-=dt;e.walk+=dt*6;
+    const d=dist(player,e),aggro=e.kind==='wolf'?300:230;
+    if(started&&d<aggro&&d>40){
+      const sp=(e.kind==='wolf'?128:78)*dt,a=Math.atan2(player.y-e.y,player.x-e.x);
+      tryMove(e,Math.cos(a)*sp,Math.sin(a)*sp,15);
+    }else if(d>=aggro){
+      const hd=Math.hypot(e.home[0]-e.x,e.home[1]-e.y);
+      if(hd>30)tryMove(e,(e.home[0]-e.x)/hd*30*dt,(e.home[1]-e.y)/hd*30*dt,15);
+    }
+    if(started&&d<46&&e.atkCd<=0&&player.hurtT<=0){
+      e.atkCd=1.1;player.hurtT=0.7;
+      const dmg=e.kind==='wolf'?13:8;
+      player.hp-=dmg;floatText(player.x,player.y-36,'-'+dmg+' ❤️','#ff8f9d');beep(150,0.16,'sawtooth',0.05);updateHUD();
+      if(player.hp<=0){
+        player.hp=player.maxhp*0.6;player.x=POI.village.x;player.y=POI.village.y+60;
+        say('🌅 醒来',['你在晨光村的旅馆醒来，老板娘说你被路过的骑士救了。','生命恢复了一些，继续冒险吧。']);
+      }
+    }
+  }
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=160*dt;if(p.t>p.life)parts.splice(i,1);}
+  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.t+=dt;f.y-=34*dt;if(f.t>1.3)floats.splice(i,1);}
+  cam.x+=(player.x-cam.x)*Math.min(1,dt*5);
+  cam.y+=(player.y-cam.y)*Math.min(1,dt*5);
+}
+
+/* ---- rendering ---- */
+const TILE=60;
+const groundColors={grass:['#79b657','#71ad50'],meadow:['#8fc963','#84bd58'],forest:['#4e7d46','#466f3e'],snow:['#eef4fb','#e2ecf7'],desert:['#ecd29a','#e4c78c'],plaza:['#cbb894','#c0ab84'],water:['#3f8fd2','#3a84c6']};
+function drawGround(vx,vy){
+  const x0=Math.max(0,Math.floor(vx/TILE)*TILE),y0=Math.max(0,Math.floor(vy/TILE)*TILE);
+  for(let x=x0;x<vx+VW+TILE&&x<W;x+=TILE)for(let y=y0;y<vy+VH+TILE&&y<H;y+=TILE){
+    const bm=biome(x+TILE/2,y+TILE/2);
+    ctx.fillStyle=groundColors[bm][(x/TILE+y/TILE)%2===0?0:1];
+    ctx.fillRect(x-vx,y-vy,TILE+1,TILE+1);
+    const h=hash(x,y);
+    if(bm==='water'){
+      ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.beginPath();
+      const off=Math.sin(performance.now()/700+x*0.05+y*0.03)*5;
+      ctx.moveTo(x-vx+10+off,y-vy+30);ctx.quadraticCurveTo(x-vx+30+off,y-vy+22,x-vx+50+off,y-vy+30);ctx.stroke();
+    }else if(h>0.72){
+      ctx.fillStyle='rgba(0,0,0,.07)';
+      ctx.beginPath();ctx.ellipse(x-vx+18+h*24,y-vy+16+h*28,7,4,0,0,6.29);ctx.fill();
+    }
+  }
+  /* roads */
+  ctx.strokeStyle='#d9c39a';ctx.lineCap='round';
+  for(const [a,b] of ROADS){
+    ctx.lineWidth=34;ctx.beginPath();ctx.moveTo(a.x-vx,a.y-vy);
+    ctx.quadraticCurveTo((a.x+b.x)/2+Math.sin(a.x)*90-vx,(a.y+b.y)/2+Math.cos(b.y)*70-vy,b.x-vx,b.y-vy);ctx.stroke();
+    ctx.strokeStyle='#cdb488';ctx.lineWidth=26;ctx.stroke();ctx.strokeStyle='#d9c39a';
+  }
+  /* lake shore */
+  ctx.strokeStyle='rgba(255,244,200,.8)';ctx.lineWidth=7;
+  ctx.beginPath();ctx.ellipse(lake.x-vx,lake.y-vy,lake.rx,lake.ry,0,0,6.29);ctx.stroke();
+}
+function drawBuilding(b,vx,vy){
+  const x=b.x-vx,y=b.y-vy;
+  ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(x+b.w/2,y+b.h+12,b.w/2,13,0,0,6.29);ctx.fill();
+  ctx.fillStyle=b.label==='灯塔'?'#f4efe2':'#f7ecd4';ctx.fillRect(x,y+26,b.w,b.h-26);
+  if(b.label==='灯塔'){ctx.fillStyle='#d84f4f';ctx.fillRect(x,y+58,b.w,26);ctx.fillRect(x,y+112,b.w,26);}
+  ctx.fillStyle=b.roof;ctx.beginPath();
+  ctx.moveTo(x-12,y+32);ctx.lineTo(x+b.w/2,y-30);ctx.lineTo(x+b.w+12,y+32);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.14)';ctx.beginPath();
+  ctx.moveTo(x+b.w/2,y-30);ctx.lineTo(x+b.w+12,y+32);ctx.lineTo(x+b.w/2,y+32);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#7a4a28';ctx.fillRect(x+b.w/2-14,y+b.h-46,28,46);
+  ctx.fillStyle='#ffd76e';ctx.beginPath();ctx.arc(x+b.w/2+8,y+b.h-24,3,0,6.29);ctx.fill();
+  const night=darkness()>0.25;
+  ctx.fillStyle=night?'#ffe9a8':'#a8d4f0';
+  ctx.fillRect(x+16,y+48,24,24);ctx.fillRect(x+b.w-40,y+48,24,24);
+  ctx.strokeStyle='rgba(90,60,30,.6)';ctx.lineWidth=2;
+  ctx.strokeRect(x+16,y+48,24,24);ctx.strokeRect(x+b.w-40,y+48,24,24);
+  ctx.font='bold 13px sans-serif';ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(b.label,x+b.w/2+1,y-38+1);
+  ctx.fillStyle='#fff';ctx.fillText(b.label,x+b.w/2,y-38);
+}
+function drawTree(t,vx,vy,time){
+  const x=t.x-vx,y=t.y-vy,s=t.s,sway=Math.sin(time/900+t.ph)*2;
+  ctx.fillStyle='rgba(0,0,0,.16)';ctx.beginPath();ctx.ellipse(x,y+4,20*s,6*s,0,0,6.29);ctx.fill();
+  if(t.kind==='cactus'){
+    ctx.fillStyle='#4e9a5f';ctx.beginPath();ctx.roundRect(x-8*s,y-52*s,16*s,54*s,8*s);ctx.fill();
+    ctx.beginPath();ctx.roundRect(x-24*s,y-38*s,12*s,26*s,6*s);ctx.roundRect(x+12*s,y-46*s,12*s,30*s,6*s);ctx.fill();
+    ctx.fillStyle='#ff8fb5';ctx.beginPath();ctx.arc(x,y-54*s,5*s,0,6.29);ctx.fill();return;
+  }
+  ctx.fillStyle='#7a4a28';ctx.fillRect(x-5*s,y-26*s,10*s,28*s);
+  const cols=t.kind==='sakura'?['#ffb7d1','#ff9fc4','#ffd3e4']:t.kind==='pine'?['#2e6b4f','#357a59','#2a5f46']:['#4e9a4f','#5cab57','#438a44'];
+  if(t.kind==='pine'){
+    for(let i=0;i<3;i++){ctx.fillStyle=cols[i];ctx.beginPath();
+      ctx.moveTo(x-30*s+i*6*s+sway*(i+1)*0.4,y-18*s-i*26*s);
+      ctx.lineTo(x+sway*(i+1)*0.4,y-58*s-i*26*s);
+      ctx.lineTo(x+30*s-i*6*s+sway*(i+1)*0.4,y-18*s-i*26*s);ctx.closePath();ctx.fill();}
+    ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.arc(x+sway,y-112*s,7*s,0,6.29);ctx.fill();
+  }else{
+    [[0,-58,30],[-22,-40,22],[22,-40,22],[0,-34,24]].forEach((c,i)=>{
+      ctx.fillStyle=cols[i%3];ctx.beginPath();ctx.arc(x+c[0]*s+sway,y+c[1]*s,c[2]*s,0,6.29);ctx.fill();});
+  }
+}
+function drawChar(x,y,color,hat,dir,walk,isPlayer){
+  const bob=Math.abs(Math.sin(walk))*3;
+  ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x,y+16,15,5,0,0,6.29);ctx.fill();
+  ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x-12,y-8-bob,24,26,9);ctx.fill();
+  ctx.fillStyle='#ffe0bd';ctx.beginPath();ctx.arc(x,y-20-bob,12,0,6.29);ctx.fill();
+  ctx.fillStyle='#3a2c22';
+  ctx.beginPath();ctx.arc(x-4.5*dir,y-20-bob,1.9,0,6.29);ctx.arc(x+4.5*dir,y-20-bob,1.9,0,6.29);ctx.fill();
+  ctx.strokeStyle='#b86a4a';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y-15-bob,4,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
+  ctx.fillStyle='rgba(255,140,160,.55)';
+  ctx.beginPath();ctx.arc(x-8,y-15-bob,3.4,0,6.29);ctx.arc(x+8,y-15-bob,3.4,0,6.29);ctx.fill();
+  ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText(hat,x,y-30-bob);
+  if(isPlayer&&player.atkT>0){
+    const p=1-player.atkT/0.32,a=(-0.9+p*1.8)*dir;
+    ctx.save();ctx.translate(x,y-6);ctx.rotate(a);
+    ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,44,-0.7,0.7);ctx.stroke();
+    ctx.fillStyle='#e8eef7';ctx.beginPath();ctx.moveTo(16*dir,-3);ctx.lineTo(52*dir,0);ctx.lineTo(16*dir,3);ctx.closePath();ctx.fill();
+    ctx.restore();
+  }
+  if(isPlayer&&player.hurtT>0){ctx.strokeStyle='rgba(255,80,100,.8)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y-8,24,0,6.29);ctx.stroke();}
+}
+function drawEnemy(e,vx,vy,time){
+  const x=e.x-vx,y=e.y-vy;
+  ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(x,y+13,17,5,0,0,6.29);ctx.fill();
+  if(e.kind==='slime'){
+    const sq=1+Math.sin(e.walk*2.2)*0.13;
+    ctx.fillStyle=e.hurtT>0?'#b6f2c2':'#5ecb74';
+    ctx.beginPath();ctx.ellipse(x,y,20*sq,16/sq,0,Math.PI,0);ctx.lineTo(x+20*sq,y+8);ctx.quadraticCurveTo(x,y+15,x-20*sq,y+8);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.ellipse(x-7,y-9,6,4,-0.5,0,6.29);ctx.fill();
+    ctx.fillStyle='#1e4028';ctx.beginPath();ctx.arc(x-6,y-3,2.4,0,6.29);ctx.arc(x+6,y-3,2.4,0,6.29);ctx.fill();
+    ctx.strokeStyle='#1e4028';ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(x,y+2,4,0.1*Math.PI,0.9*Math.PI);ctx.stroke();
+  }else{
+    const run=Math.sin(e.walk*2.6)*4,dir=player.x>e.x?1:-1;
+    ctx.fillStyle=e.hurtT>0?'#e8edf5':'#8b98ad';
+    ctx.beginPath();ctx.ellipse(x,y-6,24,13,0,0,6.29);ctx.fill();
+    ctx.beginPath();ctx.arc(x+22*dir,y-14,11,0,6.29);ctx.fill();
+    ctx.beginPath();ctx.moveTo(x+16*dir,y-22);ctx.lineTo(x+20*dir,y-34);ctx.lineTo(x+26*dir,y-22);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#8b98ad';ctx.lineWidth=6;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x-22*dir,y-10);ctx.quadraticCurveTo(x-36*dir,y-20,x-34*dir,y-4+run);ctx.stroke();
+    ctx.lineWidth=5;
+    for(const lx of[-14,12]){ctx.beginPath();ctx.moveTo(x+lx,y+4);ctx.lineTo(x+lx+(lx<0?run:-run),y+16);ctx.stroke();}
+    ctx.fillStyle='#d84f4f';ctx.beginPath();ctx.arc(x+25*dir,y-16,2.4,0,6.29);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(x+30*dir,y-8);ctx.lineTo(x+33*dir,y-3);ctx.lineTo(x+27*dir,y-4);ctx.closePath();ctx.fill();
+  }
+  if(e.hp<e.maxhp){
+    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(x-20,y-40,40,6);
+    ctx.fillStyle='#ff5a6e';ctx.fillRect(x-19,y-39,38*clamp(e.hp/e.maxhp,0,1),4);
+  }
+}
+function darkness(){
+  const s=Math.sin((dayT-0.25)*Math.PI*2); /* -1 midnight, 1 noon */
+  return clamp((0.25-s)*0.62,0,0.62);
+}
+
+function render(time){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const vx=clamp(cam.x-VW/2,0,Math.max(0,W-VW)),vy=clamp(cam.y-VH/2,0,Math.max(0,H-VH));
+  drawGround(vx,vy);
+  const vis=(x,y,m=140)=>x>vx-m&&x<vx+VW+m&&y>vy-m&&y<vy+VH+m;
+  for(const f of flowers)if(vis(f.x,f.y,30)){ctx.fillStyle=f.c;ctx.beginPath();ctx.arc(f.x-vx,f.y-vy,3,0,6.29);ctx.fill();
+    ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(f.x-vx,f.y-vy,1.3,0,6.29);ctx.fill();}
+  for(const r of rocks)if(vis(r.x,r.y)){ctx.fillStyle='rgba(0,0,0,.15)';ctx.beginPath();ctx.ellipse(r.x-vx,r.y-vy+6,16*r.s,5*r.s,0,0,6.29);ctx.fill();
+    ctx.fillStyle='#9aa5b5';ctx.beginPath();ctx.moveTo(r.x-vx-15*r.s,r.y-vy+7*r.s);ctx.lineTo(r.x-vx-6*r.s,r.y-vy-13*r.s);
+    ctx.lineTo(r.x-vx+8*r.s,r.y-vy-16*r.s);ctx.lineTo(r.x-vx+16*r.s,r.y-vy+7*r.s);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#b7c1d1';ctx.beginPath();ctx.moveTo(r.x-vx-6*r.s,r.y-vy-13*r.s);ctx.lineTo(r.x-vx+8*r.s,r.y-vy-16*r.s);ctx.lineTo(r.x-vx+2*r.s,r.y-vy+2*r.s);ctx.closePath();ctx.fill();}
+  for(const s of signs)if(vis(s.x,s.y)){
+    ctx.fillStyle='#7a4a28';ctx.fillRect(s.x-vx-3,s.y-vy-6,6,26);
+    ctx.fillStyle='#a9743f';ctx.beginPath();ctx.roundRect(s.x-vx-26,s.y-vy-30,52,26,5);ctx.fill();
+    ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText('🪧',s.x-vx,s.y-vy-11);
+  }
+  /* items */
+  for(const it of items){
+    if(it.taken||!vis(it.x,it.y,60))continue;
+    const bobY=Math.sin(time/420+it.ph)*4,x=it.x-vx,y=it.y-vy+bobY;
+    ctx.fillStyle='rgba(0,0,0,.16)';ctx.beginPath();ctx.ellipse(it.x-vx,it.y-vy+10,12,4,0,0,6.29);ctx.fill();
+    ctx.font='24px sans-serif';ctx.textAlign='center';
+    ctx.fillText(it.kind==='herb'?'🌿':it.kind==='crystal'?'💎':'🍎',x,y+8);
+    if(it.kind!=='apple'){ctx.strokeStyle=it.kind==='crystal'?'rgba(77,216,255,.75)':'rgba(183,154,255,.75)';
+      ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,17+Math.sin(time/300+it.ph)*3,0,6.29);ctx.stroke();}
+  }
+  /* y-sorted world */
+  const drawables=[];
+  for(const b of buildings)if(vis(b.x+b.w/2,b.y+b.h/2,320))drawables.push({y:b.y+b.h,f:()=>drawBuilding(b,vx,vy)});
+  for(const t of trees)if(vis(t.x,t.y,180))drawables.push({y:t.y,f:()=>drawTree(t,vx,vy,time)});
+  for(const n of npcs)if(vis(n.x,n.y))drawables.push({y:n.y+16,f:()=>{
+    drawChar(n.x-vx,n.y-vy,n.color,n.hat,n.dir,n.walk,false);
+    ctx.font='bold 12px sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillText(n.name,n.x-vx+1,n.y-vy-47);
+    ctx.fillStyle='#fff';ctx.fillText(n.name,n.x-vx,n.y-vy-48);
+    const q=quests[qi];
+    if(q.target&&q.target()===n){const b=Math.sin(time/260)*5;
+      ctx.font='26px sans-serif';ctx.fillText('❗',n.x-vx,n.y-vy-62+b);}
+    else if(dist(player,n)<86){ctx.font='18px sans-serif';ctx.fillText('💬',n.x-vx+24,n.y-vy-44);}
+  }});
+  for(const e of enemies)if(e.hp>0&&vis(e.x,e.y))drawables.push({y:e.y+14,f:()=>drawEnemy(e,vx,vy,time)});
+  drawables.push({y:player.y+16,f:()=>drawChar(player.x-vx,player.y-vy,'#2f9e8f','🧢',player.dir,player.walk,true)});
+  drawables.sort((a,b)=>a.y-b.y).forEach(d=>d.f());
+
+  for(const p of parts){ctx.globalAlpha=clamp(1-p.t/p.life,0,1);ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x-vx,p.y-vy,p.r,0,6.29);ctx.fill();}
+  ctx.globalAlpha=1;
+  ctx.font='bold 15px sans-serif';ctx.textAlign='center';
+  for(const f of floats){ctx.globalAlpha=clamp(1.3-f.t,0,1);
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillText(f.text,f.x-vx+1,f.y-vy+1);
+    ctx.fillStyle=f.color;ctx.fillText(f.text,f.x-vx,f.y-vy);}
+  ctx.globalAlpha=1;
+
+  /* quest arrow */
+  const q=quests[qi],tgt=q.target?q.target():null;
+  if(started&&tgt&&dist(player,tgt)>110){
+    const a=Math.atan2(tgt.y-player.y,tgt.x-player.x);
+    const ax=player.x-vx+Math.cos(a)*74,ay=player.y-vy-24+Math.sin(a)*74;
+    ctx.save();ctx.translate(ax,ay);ctx.rotate(a);
+    ctx.fillStyle='#ffd76e';ctx.strokeStyle='rgba(120,70,0,.8)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(16,0);ctx.lineTo(-9,-10);ctx.lineTo(-4,0);ctx.lineTo(-9,10);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.restore();
+    ctx.font='bold 12px sans-serif';ctx.fillStyle='#ffe9a8';
+    ctx.fillText(Math.round(dist(player,tgt)/10)+'m',ax,ay-18);
+  }
+  /* day / night + weather */
+  const dk=darkness();
+  if(dk>0.02){
+    ctx.fillStyle=`rgba(10,14,52,${dk})`;ctx.fillRect(0,0,VW,VH);
+    ctx.globalCompositeOperation='lighter';
+    for(const l of lamps){
+      if(!vis(l.x,l.y,220))continue;
+      const g=ctx.createRadialGradient(l.x-vx,l.y-vy-26,4,l.x-vx,l.y-vy-26,110);
+      g.addColorStop(0,'rgba(255,190,90,.5)');g.addColorStop(1,'rgba(255,190,90,0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(l.x-vx,l.y-vy-26,110,0,6.29);ctx.fill();
+      ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(l.x-vx,l.y-vy-26,4,0,6.29);ctx.fill();
+    }
+    const pg=ctx.createRadialGradient(player.x-vx,player.y-vy,10,player.x-vx,player.y-vy,170);
+    pg.addColorStop(0,'rgba(255,230,170,.34)');pg.addColorStop(1,'rgba(255,230,170,0)');
+    ctx.fillStyle=pg;ctx.beginPath();ctx.arc(player.x-vx,player.y-vy,170,0,6.29);ctx.fill();
+    /* fireflies */
+    for(let i=0;i<36;i++){
+      const fx=(hash(i,7)*W+Math.sin(time/1300+i)*40),fy=(hash(i,13)*H+Math.cos(time/1100+i*2)*30);
+      if(!vis(fx,fy,20))continue;
+      ctx.globalAlpha=0.35+0.65*Math.abs(Math.sin(time/500+i*1.7));
+      ctx.fillStyle='#d8ff9d';ctx.beginPath();ctx.arc(fx-vx,fy-vy,2.2,0,6.29);ctx.fill();
+    }
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  }
+  /* sunset tint */
+  const sunset=clamp(1-Math.abs(dayT-0.75)*14,0,1)*0.16+clamp(1-Math.abs(dayT-0.27)*14,0,1)*0.12;
+  if(sunset>0.01){ctx.fillStyle=`rgba(255,120,60,${sunset})`;ctx.fillRect(0,0,VW,VH);}
+  if(weather==='rain'){
+    ctx.fillStyle='rgba(40,60,110,.16)';ctx.fillRect(0,0,VW,VH);
+    ctx.strokeStyle='rgba(190,220,255,.55)';ctx.lineWidth=1.6;ctx.beginPath();
+    for(let i=0;i<130;i++){
+      const rx=(hash(i,Math.floor(time/90))*VW+time*0.22)%VW,ry=(hash(i,99)*VH+time*0.85)%VH;
+      ctx.moveTo(rx,ry);ctx.lineTo(rx-5,ry+17);
+    }
+    ctx.stroke();
+  }
+  drawMinimap(tgt);
+}
+function drawMinimap(tgt){
+  const sx=168/W,sy=120/H;
+  mmx.fillStyle='#5d9150';mmx.fillRect(0,0,168,120);
+  mmx.fillStyle='#eef4fb';mmx.fillRect(0,0,168,560*sy);
+  mmx.fillStyle='#ecd29a';mmx.fillRect(2850*sx,1050*sy,(W-2850)*sx,900*sy);
+  mmx.fillStyle='#3f8fd2';mmx.beginPath();mmx.ellipse(lake.x*sx,lake.y*sy,lake.rx*sx,lake.ry*sy,0,0,6.29);mmx.fill();
+  mmx.fillStyle='#fff';
+  for(const k in POI){mmx.beginPath();mmx.arc(POI[k].x*sx,POI[k].y*sy,2.4,0,6.29);mmx.fill();}
+  if(tgt){mmx.fillStyle='#ffd76e';mmx.beginPath();mmx.arc(tgt.x*sx,tgt.y*sy,4.5,0,6.29);mmx.fill();
+    mmx.strokeStyle='#fff';mmx.lineWidth=1.4;mmx.stroke();}
+  mmx.fillStyle='#ff5a6e';mmx.beginPath();mmx.arc(player.x*sx,player.y*sy,3.6,0,6.29);mmx.fill();
+  mmx.strokeStyle='#fff';mmx.stroke();
+  mmx.fillStyle='rgba(0,0,0,.55)';mmx.font='bold 10px sans-serif';mmx.textAlign='left';
+  mmx.fillText('艾瑟利亚大陆',5,13);
+}
+/* ---- main loop ---- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(started)update(dt);else{dayT=(dayT+dt/DAY_LEN)%1;cam.x=POI.village.x+Math.sin(now/9000)*260;cam.y=POI.village.y+Math.cos(now/11000)*150;}
+  render(now);
+  requestAnimationFrame(frame);
+}
+updateHUD();
+requestAnimationFrame(frame);
+$('startBtn').addEventListener('click',()=>{
+  started=true;startTime=performance.now();
+  $('start').style.display='none';
+  try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}
+  jingle([392,523,659,784]);
+  cam.x=player.x;cam.y=player.y;
+  say('🌿 艾瑟利亚',['欢迎来到晨光村，旅人。长老柏松就在前面等你。','用 WASD 或摇杆走过去，按 E 和他对话吧。']);
+});
+</script>
+</body>
+</html>
