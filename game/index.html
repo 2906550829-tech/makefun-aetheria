@@ -42,6 +42,7 @@
   #joyBase{position:absolute;left:26px;bottom:26px;width:124px;height:124px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(12,16,38,.4);z-index:7;display:none;touch-action:none}
   #joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.75);transform:translate(-50%,-50%)}
   #btnAtk{right:26px;bottom:110px}#btnTalk{right:104px;bottom:36px}#btnPot{right:26px;bottom:196px;width:54px;height:54px;font-size:13px}
+  #btnPause{right:92px;bottom:196px;width:54px;height:54px;font-size:13px}#btnMute{right:26px;bottom:262px;width:54px;height:54px;font-size:13px}
   body.touch .touchBtn{display:flex}body.touch #joyBase{display:block}
   body.touch #minimapWrap{bottom:auto;top:118px}
   @media(max-width:640px){#quest{max-width:190px}#hud{min-width:160px}#clock{display:none}}
@@ -65,6 +66,8 @@
 <button class="touchBtn" id="btnAtk">⚔️攻</button>
 <button class="touchBtn" id="btnTalk">💬互</button>
 <button class="touchBtn" id="btnPot">🧪药</button>
+<button class="touchBtn" id="btnPause">⏸️停</button>
+<button class="touchBtn" id="btnMute">🔊音</button>
 
 <div id="start">
   <h1>AETHERIA</h1>
@@ -72,7 +75,7 @@
   <p class="desc">一片可以自由探索的大陆：晨光村、星湖港、雪山神殿、幽暗森林与金色沙漠。
   和村民聊天、接任务、打史莱姆、收集星晶，在昼夜交替与四季风雨中，
   完成长老的五段委托，成为艾瑟利亚的传说。</p>
-  <p class="keys">⌨️ WASD / 方向键 移动 · Shift 疾跑 · E 对话/互动 · 空格 攻击 · Q 喝药水<br>
+  <p class="keys">⌨️ WASD / 方向键 移动 · Shift 疾跑 · E 对话/互动 · 空格 攻击 · Q 喝药水 · P 暂停 · M 静音<br>
   📱 手机：左侧摇杆移动，右侧按钮攻击 / 互动 / 喝药</p>
   <button id="startBtn">开 始 冒 险</button>
 </div>
@@ -199,7 +202,10 @@ function advanceQuest(msg){qi++;qCount=0;if(msg)toast(msg);updateHUD();}
 
 /* ---- audio (tiny synth, no assets) ---- */
 let AC=null;
-function beep(f,d=0.12,type='sine',g=0.06){if(!AC)return;const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(g,AC.currentTime);gn.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+d);o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}
+let muted=false,paused=false;
+function toggleMute(){muted=!muted;const b=document.getElementById('btnMute');if(b)b.textContent=muted?'🔇音':'🔊音';toast(muted?'🔇 音效已关闭':'🔊 音效已开启');}
+function togglePause(){paused=!paused;const b=document.getElementById('btnPause');if(b)b.textContent=paused?'▶️续':'⏸️停';toast(paused?'⏸️ 已暂停':'▶️ 继续冒险');}
+function beep(f,d=0.12,type='sine',g=0.06){if(!AC||muted)return;const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(g,AC.currentTime);gn.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+d);o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}
 function jingle(notes){notes.forEach((f,i)=>setTimeout(()=>beep(f,0.22,'triangle',0.07),i*110));}
 
 /* ---- UI helpers ---- */
@@ -288,6 +294,9 @@ addEventListener('keydown',e=>{
   keys[e.key.toLowerCase()]=true;
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();
   if(!started)return;
+  if(e.key.toLowerCase()==='m'){toggleMute();return;}
+  if(e.key.toLowerCase()==='p'||e.key==='Escape'){togglePause();return;}
+  if(paused)return;
   if(e.key.toLowerCase()==='e')interact();
   if(e.key===' ')attack();
   if(e.key.toLowerCase()==='q')drinkPotion();
@@ -300,7 +309,7 @@ function drinkPotion(){
   burst(player.x,player.y,'#8fff9d',16);floatText(player.x,player.y-34,'+45 ❤️','#8fff9d');beep(740,0.15,'sine',0.06);updateHUD();
 }
 function attack(){
-  if(dialog||player.atkT>0.18)return;
+  if(paused||dialog||player.atkT>0.18)return;
   player.atkT=0.32;beep(220,0.08,'square',0.03);
   for(const e of enemies){
     if(e.hp<=0)continue;
@@ -341,6 +350,8 @@ addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier=
 $('btnAtk').addEventListener('touchstart',e=>{e.preventDefault();attack();},{passive:false});
 $('btnTalk').addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
 $('btnPot').addEventListener('touchstart',e=>{e.preventDefault();drinkPotion();},{passive:false});
+$('btnPause').addEventListener('touchstart',e=>{e.preventDefault();if(started)togglePause();},{passive:false});
+$('btnMute').addEventListener('touchstart',e=>{e.preventDefault();toggleMute();},{passive:false});
 cv.addEventListener('click',()=>{if(dialog)nextDialog();});
 
 /* ---- world simulation ---- */
@@ -684,7 +695,7 @@ function drawMinimap(tgt){
 let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(started)update(dt);else{dayT=(dayT+dt/DAY_LEN)%1;cam.x=POI.village.x+Math.sin(now/9000)*260;cam.y=POI.village.y+Math.cos(now/11000)*150;}
+  if(started&&!paused)update(dt);else if(!started){dayT=(dayT+dt/DAY_LEN)%1;cam.x=POI.village.x+Math.sin(now/9000)*260;cam.y=POI.village.y+Math.cos(now/11000)*150;}
   render(now);
   requestAnimationFrame(frame);
 }
